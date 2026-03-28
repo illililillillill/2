@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 성격 아키타입 찾기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden-section { display: none; }
+        input[type="radio"]:checked + span { background-color: #4f46e5; color: white; border-color: #4f46e5; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen py-10 px-4">
+
+    <div class="max-w-3xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <header class="bg-indigo-600 py-10 px-6 text-center text-white">
+            <h1 class="text-3xl font-extrabold mb-2">나의 성격 아키타입 찾기</h1>
+            <p class="opacity-90">60개의 문항을 통해 정밀한 Big5 성격 분석을 시작합니다.</p>
+        </header>
+
+        <div class="p-6 md:p-10">
+            <form id="big5Form" class="space-y-12">
+                <div id="questions-container" class="space-y-10">
+                    </div>
+
+                <div class="pt-10 border-t">
+                    <button type="button" id="analyzeBtn" disabled
+                        class="w-full bg-slate-200 text-slate-400 font-bold py-5 rounded-2xl transition-all duration-300 cursor-not-allowed text-xl">
+                        결과 분석하기
+                    </button>
+                    <p id="helperText" class="text-center text-sm text-slate-400 mt-4">모든 문항(60개)에 답변해야 분석이 가능합니다.</p>
+                </div>
+            </form>
+
+            <div id="resultSection" class="hidden-section mt-16 p-8 bg-indigo-50 rounded-2xl border-2 border-indigo-100">
+                <h2 class="text-2xl font-bold text-center text-slate-800 mb-8">당신의 성격 분석 리포트</h2>
+                <div id="scoreDisplay" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    </div>
+                <div class="mt-10 text-center">
+                    <button onclick="window.scrollTo({top:0, behavior:'smooth'}); location.reload();" class="text-indigo-600 font-semibold hover:underline">
+                        테스트 다시하기
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 60개 전체 문항 데이터 
+        const rawQuestions = [
+            "나는 걱정하는 사람이 아니다.", "나는 주위에 사람들이 많이 있는 것을 좋아 한다.", "나는 공상을 하면서 시간을 낭비하는 것을 좋아하지 않는다.",
+            "나는 만나는 모든 사람들에게 공손하려고 노력한다.", "나는 내 물건들을 깨끗하고 정리된 상태로 간수한다.", "나는 자주 다른 사람들보다 열등하다고 느낀다.",
+            "나는 잘 웃는 편이다.", "일단 일을 제대로 하는 방법을 찾으면, 나는 그러한 방식으로만 한다.", "나는 내 가족이나 동료들과 자주 논쟁을 한다.",
+            "나는 정해진 시간에 일을 끝내기 위해서 자신을 잘 조절한다.", "심한 스트레스를 받을 때 내 자신이 혼란에 빠지는 느낌이 든다.", "나는 내 자신이 특별히 낙천적이라고 생각하지 않는다.",
+            "나는 예술과 자연에서 찾을 수 있는 경향성에 대해 많은 흥미를 갖는다.", "내가 이기적이고 자기중심적이라고 생각하는 사람들이 있다.", "나는 그다지 일을 신중하게 처리 하는 사람이 아니다.",
+            "나는 외로움이나 우울함을 거의 느끼지 않는다.", "나는 사람들과 대화하는 것을 매우 즐긴다.", "학생들에게 논쟁이 되는 강연을 듣게 하는 것은, 생각을 혼란하게 하고 판단을 흐리게 할 뿐이다.",
+            "나는 다른 사람과 경쟁하기 보다는 협력하는 것을 좋아 한다.", "나는 나에게 주어진 모든 일들을 신중하게 처리하려고 노력한다.", "나는 자주 긴장하고 신경이 예민해진다.",
+            "나는 활동적인 장소에 있는 것을 좋아한다.", "나는 시를 읽어도 거의 또는 전혀 감동받지 못한다.", "나는 다른 사람의 의도에 대해서 냉소적이거나 의심하는 경향이 있다.",
+            "나는 분명한 목표를 가지고 있고, 이 목표를 달성하기 위해 체계적으로 노력한다.", "나는 때때로 전혀 가치 없는 사람이라고 느낀다.", "나는 대체로 혼자 일하는 것을 좋아한다.",
+            "나는 새로운 음식과 외국 음식을 자주 먹어본다.", "허용한다면 대부분의 사람들이 나를 이용할 것이라고 생각 한다.", "일을 시작하기 전에 마음을 준비하기 위해 많은 시간을 낭비한다.",
+            "나는 두려움이나 불안감을 거의 느끼지 않는다.", "나는 에너지가 넘치는 것을 자주 느낀다.", "나는 여러 상황이 주는 분위기나 느낌을 잘 인식하지 못한다.",
+            "내가 아는 대부분의 사람들은 나를 좋아한다.", "나는 나의 목표를 달성하기 위해 열심히 노력한다.", "사람들이 나를 대하는 태도 때문에 나는 자주 화가 난다.",
+            "나는 쾌활하고 활기찬 사람이다.", "도덕적 문제에 대한 결정은 종교 지도자의 의견을 따라야 한다고 믿는다.", "어떤 사람들은 내가 냉정하고 계산적이라고 생각한다.",
+            "나는 한번 결심 하면, 그 일을 끝까지 추진한다.", "일이 잘못될 때 나는 자주 낙담하고 포기하고 싶어진다.", "나는 쾌활한 낙천주의자가 아니다.",
+            "때때로 시를 읽거나 예술 작품을 보면, 나는 강한 감동을 받고 흥분하게 된다.", "나는 주장이 강하고 완고하다.", "때때로 다른 사람들은 나를 신뢰하거나 의지하기 어렵다.",
+            "나는 거의 슬퍼하거나 우울해하지 않는다.", "내 생활은 매우 바쁘게 진행된다.", "나는 우주와 인간의 본질을 다루는 주제에 대해 별로 관심이 없다.",
+            "나는 대체로 사람들을 배려하고 친절하게 대하려고 노력한다.", "나는 항상 일이 이루어지도록 효율적으로 일을 하는 사람이다.", "나는 자주 무기력함을 느끼고, 다른 사람이 내 문제를 해결 해주기 바란다.",
+            "나는 매우 활동적인 사람이다.", "나는 지적 호기심이 많다.", "내가 어떤 사람을 싫어하면 그 사람에게 직접 표현한다.",
+            "나는 정리 정돈 하면서 사는 것이 안 된다.", "나는 때때로 수치스러움 때문에 어디로든 숨고 싶다.", "나는 사람들을 지도하기보다 내 자신의 길을 가는 것이 더 좋다.",
+            "나는 이론적이고 추상적인 생각하기를 자주 즐긴다.", "나는 내가 원하는 것을 얻기 위해 필요하다면 사람들을 이용할 수 있다.", "나는 내가 하는 모든 일에서 우수한 결과를 얻기 위해 최선을 다한다."
+        ];
+
+        // 역채점 문항 번호 (1부터 시작 기준) [cite: 112]
+        const reverseItems = [1, 3, 9, 12, 14, 15, 16, 18, 23, 24, 27, 29, 30, 31, 33, 38, 39, 42, 44, 45, 46, 48, 54, 55, 57, 59];
+
+        // 요인별 문항 구성 
+        const factors = {
+            "신경증": [1, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 56],
+            "외향성": [2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 52, 57],
+            "개방성": [3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58],
+            "친화성": [4, 9, 14, 19, 24, 29, 34, 39, 44, 49, 54, 59],
+            "성실성": [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
+        };
+
+        const container = document.getElementById('questions-container');
+
+        // 문항 렌더링
+        rawQuestions.forEach((text, i) => {
+            const qNum = i + 1;
+            const qDiv = document.createElement('div');
+            qDiv.className = 'p-6 bg-white rounded-xl border border-slate-100 shadow-sm';
+            qDiv.innerHTML = `
+                <p class="text-lg font-semibold text-slate-800 mb-6 leading-snug">
+                    <span class="text-indigo-500 mr-2">${qNum}.</span>${text}
+                </p>
+                <div class="flex justify-between items-center max-w-md mx-auto gap-1">
+                    <span class="text-xs text-slate-400 w-10 text-center">전혀 아니다</span>
+                    <div class="flex justify-between flex-1 px-2">
+                        ${[1, 2, 3, 4, 5].map(v => `
+                            <label class="cursor-pointer">
+                                <input type="radio" name="q${qNum}" value="${v}" class="hidden" required onchange="updateProgress()">
+                                <span class="w-10 h-10 flex items-center justify-center border-2 border-slate-200 rounded-full text-slate-500 hover:border-indigo-300 transition-all font-bold">${v}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                    <span class="text-xs text-slate-400 w-10 text-center">매우 그렇다</span>
+                </div>
+            `;
+            container.appendChild(qDiv);
+        });
+
+        function updateProgress() {
+            const answered = document.querySelectorAll('input[type="radio"]:checked').length;
+            const btn = document.getElementById('analyzeBtn');
+            if (answered === 60) {
+                btn.disabled = false;
+                btn.className = "w-full bg-indigo-600 text-white font-bold py-5 rounded-2xl transition-all duration-300 shadow-lg hover:bg-indigo-700 text-xl cursor-pointer";
+                document.getElementById('helperText').innerText = "모든 준비가 끝났습니다!";
+            } else {
+                document.getElementById('helperText').innerText = `현재 ${answered} / 60 문항 응답 완료`;
+            }
+        }
+
+        document.getElementById('analyzeBtn').addEventListener('click', () => {
+            const formData = new FormData(document.getElementById('big5Form'));
+            let scores = { "신경증": 0, "외향성": 0, "개방성": 0, "친화성": 0, "성실성": 0 };
+
+            Object.keys(factors).forEach(factor => {
+                factors[factor].forEach(qNum => {
+                    let val = parseInt(formData.get(`q${qNum}`));
+                    // 역채점 처리 (1->5, 2->4, 4->2, 5->1) [cite: 111]
+                    if (reverseItems.includes(qNum)) {
+                        val = 6 - val;
+                    }
+                    scores[factor] += val;
+                });
+            });
+
+            // 결과 표시
+            const display = document.getElementById('scoreDisplay');
+            display.innerHTML = Object.entries(scores).map(([name, score]) => `
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-indigo-100">
+                    <div class="flex justify-between items-end mb-3">
+                        <span class="font-bold text-slate-700 text-lg">${name}</span>
+                        <span class="text-2xl font-black text-indigo-600">${score}점</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+                        <div class="bg-indigo-500 h-full transition-all duration-1000" style="width: ${(score/60)*100}%"></div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('resultSection').style.display = 'block';
+            document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+        });
+    </script>
+</body>
+</html>
